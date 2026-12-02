@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chess Arena - 300 Elo Simulator</title>
+  <script src="https://unpkg.com"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f1f5f9; min-height: 100vh; padding: 24px 16px; }
@@ -59,7 +60,7 @@
       <div class="header">
         <div>
           <h1>♟️ Chess Arena</h1>
-          <div class="sub">Play ranked bots, track your Elo, or host a room</div>
+          <div class="sub">Play ranked bots, track your Elo, or host an online room</div>
         </div>
         <div class="rating-box">
           <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">Your Rating</div>
@@ -97,13 +98,13 @@
         </div>
 
         <div class="section" style="margin:0;">
-          <h3 style="margin-bottom:10px;">🌐 Multiplayer Room</h3>
+          <h3 style="margin-bottom:10px;">🌐 Online Multiplayer Room</h3>
           <button class="btn-blue" onclick="createRoom()">+ Create Room Code</button>
           <div class="row">
             <input id="join-code-input" type="text" maxlength="6" placeholder="ENTER CODE" style="text-transform:uppercase;" />
             <button class="btn-gray" onclick="joinRoom()">Join</button>
           </div>
-          <p style="font-size:12px; color:#94a3b8; margin-top:8px;">Open two browser tabs to test live room syncing.</p>
+          <p style="font-size:12px; color:#94a3b8; margin-top:8px;">Share your room code with a friend on any device to play live.</p>
         </div>
       </div>
     </div>
@@ -117,19 +118,22 @@
         <span id="display-room-code" class="code-badge">------</span>
         <span id="room-status-text" style="margin-left:10px; font-size:14px; color:#fcd34d;">Waiting for opponent...</span>
       </div>
-      <button id="sim-join-btn" style="background:#f59e0b; color:#000; padding:8px 12px; font-size:12px;" onclick="simulateOpponentJoin()">Simulate Opponent Joining</button>
+      <div class="row">
+        <button style="background:#2563eb; color:#fff; padding:8px 12px; font-size:12px;" onclick="copyRoomCode()">Copy Code</button>
+        <button id="sim-join-btn" style="background:#f59e0b; color:#000; padding:8px 12px; font-size:12px;" onclick="simulateOpponentJoin()">Test Solo</button>
+      </div>
     </div>
 
     <div class="game-grid">
       <div>
         <div class="player-bar">
-          <strong id="black-name">Opponent (400)</strong>
-          <div id="black-clock" class="clock">03:00</div>
+          <strong id="top-player-name">Opponent (400)</strong>
+          <div id="top-clock" class="clock">03:00</div>
         </div>
         <div id="board" class="board"></div>
         <div class="player-bar">
-          <strong id="white-name">You (300)</strong>
-          <div id="white-clock" class="clock" style="color:#34d399;">03:00</div>
+          <strong id="bottom-player-name">You (300)</strong>
+          <div id="bottom-clock" class="clock" style="color:#34d399;">03:00</div>
         </div>
       </div>
 
@@ -152,10 +156,14 @@
         <div class="row" style="margin-bottom:6px;">
           <button class="btn-gray" style="padding:4px 8px; font-size:11px;" onclick="sendQuickChat('Good luck!')">Good luck!</button>
           <button class="btn-gray" style="padding:4px 8px; font-size:11px;" onclick="sendQuickChat('Nice move!')">Nice move!</button>
-          <button class="btn-gray" style="padding:4px 8px; font-size:11px;" onclick="sendQuickChat('Good game!')">GG!</button>
-        </div>
-        <div class="row">
-          <input id="chat-input" type="text" placeholder="Type message..." onkeydown="if(event.key==='Enter') sendChat()" style="padding:8px; font-size:13px;" />
+GG!
+
+
+
+Send
+
+
+
 const SYMBOLS = { wP:'♙', wR:'♖', wN:'♘', wB:'♗', wQ:'♕', wK:'♔', bP:'♟', bR:'♜', bN:'♞', bB:'♝', bQ:'♛', bK:'♚' };
 let playerElo = 300;
 let eloHistory =;
@@ -174,6 +182,8 @@ let playerColor = 'w';
 let whiteTime = 180, blackTime = 180;
 let clockTimer = null;
 let gameOver = false;
+let peer = null;
+let conn = null;
 function createInitialBoard() {
 return [
 ['bR','bN','bB','bQ','bK','bB','bN','bR'],
@@ -204,8 +214,8 @@ playerColor = 'w';
 roomReady = true;
 botRating = parseInt(document.getElementById('bot-elo').value, 10);
 document.getElementById('room-banner').classList.add('hidden');
-document.getElementById('white-name').textContent = You (${playerElo} Elo);
-document.getElementById('black-name').textContent = Bot (${botRating} Elo);
+document.getElementById('bottom-player-name').textContent = You (${playerElo} Elo);
+document.getElementById('top-player-name').textContent = Bot (${botRating} Elo);
 initMatch();
 }
 function createRoom() {
@@ -217,10 +227,24 @@ document.getElementById('room-banner').classList.remove('hidden');
 document.getElementById('display-room-code').textContent = roomCode;
 document.getElementById('room-status-text').textContent = 'Waiting for opponent to join...';
 document.getElementById('sim-join-btn').classList.remove('hidden');
-document.getElementById('white-name').textContent = You - Host (${playerElo} Elo);
-document.getElementById('black-name').textContent = Waiting for player...;
+document.getElementById('bottom-player-name').textContent = You - White (${playerElo} Elo);
+document.getElementById('top-player-name').textContent = Waiting for Black...;
 initMatch();
-syncRoom();
+if (typeof Peer !== 'undefined') {
+if (peer) peer.destroy();
+peer = new Peer('chessarena-' + roomCode);
+peer.on('connection', (connection) => {
+conn = connection;
+setupPeerEvents();
+roomReady = true;
+document.getElementById('room-status-text').textContent = 'Opponent connected! Match live.';
+document.getElementById('sim-join-btn').classList.add('hidden');
+document.getElementById('top-player-name').textContent = 'Opponent - Black';
+addChat('System', 'Opponent connected! Your move.');
+conn.send({ type: 'init', time: selectedTime, hostElo: playerElo });
+renderBoard();
+});
+}
 }
 function joinRoom() {
 const code = document.getElementById('join-code-input').value.trim().toUpperCase();
@@ -228,22 +252,68 @@ if (!code) return alert('Enter a 6-character room code first.');
 mode = 'room';
 playerColor = 'b';
 roomCode = code;
-roomReady = true;
+roomReady = false;
 document.getElementById('room-banner').classList.remove('hidden');
 document.getElementById('display-room-code').textContent = roomCode;
-document.getElementById('room-status-text').textContent = 'Connected! Match live.';
+document.getElementById('room-status-text').textContent = 'Connecting to host...';
 document.getElementById('sim-join-btn').classList.add('hidden');
-document.getElementById('white-name').textContent = Host (White);
-document.getElementById('black-name').textContent = You (${playerElo} Elo);
+document.getElementById('bottom-player-name').textContent = You - Black (${playerElo} Elo);
+document.getElementById('top-player-name').textContent = Host - White;
 initMatch();
-syncRoom('Opponent joined the room!');
+if (typeof Peer !== 'undefined') {
+if (peer) peer.destroy();
+peer = new Peer();
+peer.on('open', () => {
+conn = peer.connect('chessarena-' + roomCode);
+setupPeerEvents();
+conn.on('open', () => {
+roomReady = true;
+document.getElementById('room-status-text').textContent = 'Connected! Waiting for White...';
+addChat('System', 'Connected to room ' + roomCode + '!');
+renderBoard();
+});
+});
+}
+}
+function setupPeerEvents() {
+if (!conn) return;
+conn.on('data', (data) => {
+if (data.type === 'init') {
+whiteTime = data.time;
+blackTime = data.time;
+document.getElementById('top-player-name').textContent = Host - White (${data.hostElo} Elo);
+updateClocks();
+} else if (data.type === 'move') {
+executeMove(data.fr, data.fc, data.tr, data.tc);
+renderBoard();
+} else if (data.type === 'chat') {
+addChat('Opponent', data.text);
+} else if (data.type === 'draw_offer') {
+if (confirm('Opponent offered a draw. Accept?')) {
+conn.send({ type: 'draw_accept' });
+endGame('Game drawn by agreement.', 'draw');
+} else {
+conn.send({ type: 'chat', text: 'Draw declined.' });
+}
+} else if (data.type === 'draw_accept') {
+endGame('Opponent accepted draw.', 'draw');
+} else if (data.type === 'resign') {
+endGame('Opponent resigned! You win.', true);
+}
+});
+}
+function copyRoomCode() {
+if (roomCode && navigator.clipboard) {
+navigator.clipboard.writeText(roomCode);
+addChat('System', 'Room code copied: ' + roomCode);
+}
 }
 function simulateOpponentJoin() {
 roomReady = true;
-document.getElementById('room-status-text').textContent = 'Opponent joined! Match live.';
+document.getElementById('room-status-text').textContent = 'Test mode active! Control both sides.';
 document.getElementById('sim-join-btn').classList.add('hidden');
-document.getElementById('black-name').textContent = Guest Player (320 Elo);
-addChat('System', 'Opponent joined. Your move!');
+document.getElementById('top-player-name').textContent = 'Local Guest (320 Elo)';
+addChat('System', 'Solo test mode enabled—you can move both White and Black.');
 renderBoard();
 }
 function initMatch() {
@@ -258,7 +328,7 @@ blackTime = selectedTime;
 document.getElementById('menu-screen').classList.add('hidden');
 document.getElementById('game-screen').classList.remove('hidden');
 document.getElementById('move-list').textContent = '';
-document.getElementById('chat-box').innerHTML = 'Match started!';
+document.getElementById('chat-box').innerHTML = 'Match initialized!';
 updateClocks();
 renderBoard();
 clearInterval(clockTimer);
@@ -271,8 +341,8 @@ updateClocks();
 }
 function updateClocks() {
 const fmt = s => ${String(Math.floor(Math.max(0,s)/60)).padStart(2,'0')}:${String(Math.max(0,s)%60).padStart(2,'0')};
-document.getElementById('white-clock').textContent = fmt(whiteTime);
-document.getElementById('black-clock').textContent = fmt(blackTime);
+document.getElementById('bottom-clock').textContent = fmt(playerColor === 'w' ? whiteTime : blackTime);
+document.getElementById('top-clock').textContent = fmt(playerColor === 'w' ? blackTime : whiteTime);
 }
 function getPseudoMoves(r, c, b) {
 const p = b[r][c];
@@ -334,13 +404,14 @@ document.getElementById('game-status').textContent = !roomReady
 function clickSquare(r, c) {
 if (gameOver || !roomReady) return;
 if (mode === 'bot' && turn !== 'w') return;
-if (mode === 'room' && turn !== playerColor) return;
+if (mode === 'room' && conn && turn !== playerColor) return;
 if (selected && legalTargets.some(([tr, tc]) => tr === r && tc === c)) {
-executeMove(selected[0], selected[1], r, c);
+const fr = selected[0], fc = selected[1];
+executeMove(fr, fc, r, c);
 selected = null;
 legalTargets = [];
 renderBoard();
-if (mode === 'room') syncRoom();
+if (mode === 'room' && conn) conn.send({ type: 'move', fr, fc, tr: r, tc: c });
 if (mode === 'bot' && !gameOver) setTimeout(botMove, 400);
 return;
 }
@@ -356,6 +427,7 @@ renderBoard();
 }
 function executeMove(fr, fc, tr, tc) {
 const piece = boardState[fr][fc];
+if (!piece) return;
 const captured = boardState[tr][tc];
 boardState[tr][tc] = (piece[1] === 'P' && (tr === 0 || tr === 7)) ? piece[0] + 'Q' : piece;
 boardState[fr][fc] = null;
@@ -407,20 +479,30 @@ addChat('System', ${msg} New rating: ${playerElo} Elo (${sign}));
 function offerDraw() {
 if (gameOver || !roomReady) return;
 addChat('You', 'Offered a draw.');
-if (mode === 'bot' && moveHistory.length < 8) addChat('Bot', 'Draw declined—play a bit longer!');
-else endGame('Game drawn by agreement.', 'draw');
+if (mode === 'room' && conn) {
+conn.send({ type: 'draw_offer' });
+} else if (mode === 'bot' && moveHistory.length < 8) {
+addChat('Bot', 'Draw declined—play a bit longer!');
+} else {
+endGame('Game drawn by agreement.', 'draw');
+}
 }
 function resignGame() {
-if (!gameOver) endGame('You resigned.', false);
+if (gameOver) return;
+if (mode === 'room' && conn) conn.send({ type: 'resign' });
+endGame('You resigned.', false);
 }
-function sendQuickChat(t) { addChat('You', t); if (mode === 'room') syncRoom(t); }
+function sendQuickChat(t) {
+addChat('You', t);
+if (mode === 'room' && conn) conn.send({ type: 'chat', text: t });
+}
 function sendChat() {
 const inp = document.getElementById('chat-input');
 if (!inp.value.trim()) return;
 const msg = inp.value.trim();
 inp.value = '';
 addChat('You', msg);
-if (mode === 'room') syncRoom(msg);
+if (mode === 'room' && conn) conn.send({ type: 'chat', text: msg });
 }
 function addChat(who, text) {
 const box = document.getElementById('chat-box');
@@ -429,27 +511,9 @@ line.innerHTML = <strong style="color:#34d399;">${who}:</strong> ${text};
 box.appendChild(line);
 box.scrollTop = box.scrollHeight;
 }
-function syncRoom(chatMsg) {
-if (!roomCode) return;
-try {
-localStorage.setItem('chess_room_' + roomCode, JSON.stringify({ joined: roomReady, boardState, turn, moveHistory, chat: chatMsg || null }));
-} catch(e) {}
-}
-window.addEventListener('storage', (e) => {
-if (mode === 'room' && roomCode && e.key === 'chess_room_' + roomCode && e.newValue) {
-const d = JSON.parse(e.newValue);
-if (d.joined && !roomReady) {
-roomReady = true;
-document.getElementById('room-status-text').textContent = 'Opponent joined! Match live.';
-document.getElementById('sim-join-btn').classList.add('hidden');
-document.getElementById('black-name').textContent = 'Opponent (Connected)';
-}
-if (d.boardState) { boardState = d.boardState; turn = d.turn; moveHistory = d.moveHistory || []; renderBoard(); }
-if (d.chat) addChat('Opponent', d.chat);
-}
-});
 function backToMenu() {
 clearInterval(clockTimer);
+if (peer) { peer.destroy(); peer = null; conn = null; }
 updateMenuUI();
 document.getElementById('game-screen').classList.add('hidden');
 document.getElementById('menu-screen').classList.remove('hidden');
