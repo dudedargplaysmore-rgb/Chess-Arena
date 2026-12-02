@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Arena - 300 Elo Simulator</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      aspect-ratio: 1 / 1;
+    }
+    .square {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.75rem, 5vw, 3rem);
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+    }
+    .light-sq { background-color: #ebecd0; }
+    .dark-sq { background-color: #739552; }
+    .selected-sq { background-color: #f5f682 !important; }
+    .hint-dot::after {
+      content: '';
+      width: 28%;
+      height: 28%;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 50%;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans">
+
+  <!-- MAIN MENU -->
+  <div id="menu-screen" class="max-w-3xl mx-auto p-6 pt-10">
+    <div class="bg-slate-800 rounded-2xl p-8 shadow-xl border border-slate-700">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 pb-6 mb-6">
+        <div>
+          <h1 class="text-3xl font-bold text-emerald-400">♟️ Chess Arena</h1>
+          <p class="text-slate-400 text-sm mt-1">Play bots, track your Elo, or host a room</p>
+        </div>
+        <div class="bg-slate-900 px-5 py-3 rounded-xl border border-slate-700 text-right">
+          <div class="text-xs uppercase tracking-wider text-slate-400">Your Rating</div>
+          <div id="menu-elo" class="text-2xl font-extrabold text-amber-400">300 Elo</div>
+          <div id="menu-record" class="text-xs text-slate-400 mt-0.5">0W / 0L / 0D</div>
+        </div>
+      </div>
+
+      <!-- Elo History Bar -->
+      <div class="mb-6 bg-slate-900/70 p-4 rounded-xl border border-slate-700/70">
+        <div class="text-xs font-semibold text-slate-400 uppercase mb-2">Elo History Tracker</div>
+        <div id="elo-history" class="flex flex-wrap gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded bg-slate-800 text-slate-300">Start: 300</span>
+        </div>
+      </div>
+
+      <!-- Time Control -->
+      <div class="mb-6">
+        <label class="block text-sm font-semibold text-slate-300 mb-2">Time Control</label>
+        <div class="grid grid-cols-3 gap-3">
+          <button onclick="setTimeControl(60, this)" class="tc-btn bg-slate-700 hover:bg-slate-600 py-2.5 rounded-lg font-medium text-sm border border-transparent">⚡ Bullet (1m)</button>
+          <button onclick="setTimeControl(180, this)" class="tc-btn bg-emerald-600 py-2.5 rounded-lg font-medium text-sm border border-emerald-400">🔥 Blitz (3m)</button>
+          <button onclick="setTimeControl(600, this)" class="tc-btn bg-slate-700 hover:bg-slate-600 py-2.5 rounded-lg font-medium text-sm border border-transparent">⏱️ Rapid (10m)</button>
+        </div>
+      </div>
+
+      <!-- Mode Selection -->
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Play vs Bot -->
+        <div class="bg-slate-900/80 p-5 rounded-xl border border-slate-700">
+          <h2 class="font-bold text-lg mb-3">🤖 Ranked vs Bot</h2>
+          <label class="block text-xs text-slate-400 mb-1">Opponent Difficulty</label>
+          <select id="bot-elo" class="w-full bg-slate-800 border border-slate-600 rounded-lg p-2.5 text-sm mb-4">
+            <option value="250">Martin (250 Elo - Beginner)</option>
+            <option value="400" selected>Elena (400 Elo - Novice)</option>
+            <option value="700">Marcus (700 Elo - Casual)</option>
+            <option value="1000">Sven (1000 Elo - Club)</option>
+            <option value="1400">Nadia (1400 Elo - Intermediate)</option>
+          </select>
+          <button onclick="startBotGame()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-lg transition">
+            Play Ranked Match
+          </button>
+        </div>
+
+        <!-- Multiplayer Room -->
+        <div class="bg-slate-900/80 p-5 rounded-xl border border-slate-700">
+          <h2 class="font-bold text-lg mb-3">🌐 Multiplayer Room</h2>
+          <button onclick="createRoom()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg mb-3 transition">
+            + Create Room Code
+          </button>
+          <div class="flex gap-2">
+            <input id="join-code-input" type="text" maxlength="6" placeholder="ENTER CODE" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm uppercase tracking-widest" />
+            <button onclick="joinRoom()" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg font-semibold text-sm">
+              Join
+            </button>
+          </div>
+          <p class="text-xs text-slate-400 mt-2">Open two browser tabs to test live room syncing.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="hidden max-w-5xl mx-auto p-4 pt-6">
+    <!-- Room Banner -->
+    <div id="room-banner" class="hidden mb-4 bg-blue-950/80 border border-blue-700 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <span class="text-xs uppercase text-blue-300 font-bold">Room Code:</span>
+        <span id="display-room-code" class="ml-2 font-mono text-xl font-extrabold text-white tracking-widest bg-blue-900 px-3 py-1 rounded">------</span>
+        <span id="room-status-text" class="ml-3 text-sm text-amber-300">Waiting for opponent to join...</span>
+      </div>
+      <button id="sim-join-btn" onclick="simulateOpponentJoin()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-2 rounded-lg">
+        Simulate Opponent Joining
+      </button>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+      <!-- Left/Center: Board & Clocks -->
+      <div class="lg:col-span-2 flex flex-col gap-3">
+        <!-- Top Player (Black) -->
+        <div class="flex items-center justify-between bg-slate-800 px-4 py-2.5 rounded-xl border border-slate-700">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-slate-950 border border-slate-500"></span>
+            <span id="black-name" class="font-bold text-sm">Opponent (400)</span>
+          </div>
+          <div id="black-clock" class="font-mono text-xl font-bold bg-slate-900 px-3 py-1 rounded">03:00</div>
+        </div>
+
+        <!-- Chess Board -->
+        <div id="board" class="board-grid w-full max-w-[540px] mx-auto rounded-lg overflow-hidden shadow-2xl border-4 border-slate-700"></div>
+
+        <!-- Bottom Player (White) -->
+        <div class="flex items-center justify-between bg-slate-800 px-4 py-2.5 rounded-xl border border-slate-700">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-white"></span>
+            <span id="white-name" class="font-bold text-sm">You (300)</span>
+          </div>
+          <div id="white-clock" class="font-mono text-xl font-bold bg-slate-900 px-3 py-1 rounded text-emerald-400">03:00</div>
+        </div>
+      </div>
+
+      <!-- Right: Controls, Moves & Chat -->
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 flex flex-col justify-between h-[620px]">
+        <div>
+          <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+            <span id="game-status" class="font-bold text-sm text-emerald-400">White to move</span>
+            <button onclick="backToMenu()" class="text-xs text-slate-400 hover:text-white underline">Exit to Menu</button>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-2 gap-2 mb-3">
+            <button onclick="offerDraw()" class="bg-slate-700 hover:bg-slate-600 py-2 rounded-lg text-xs font-bold">🤝 Offer Draw</button>
+            <button onclick="resignGame()" class="bg-rose-900/80 hover:bg-rose-800 text-rose-200 py-2 rounded-lg text-xs font-bold">🏳️ Resign</button>
+          </div>
+
+          <!-- Move History -->
+          <div class="text-xs text-slate-400 font-semibold mb-1">Moves</div>
+          <div id="move-list" class="bg-slate-900 rounded-lg p-2.5 h-32 overflow-y-auto font-mono text-xs text-slate-300 mb-3"></div>
+        </div>
+
+        <!-- In-Game Chat -->
+        <div class="flex flex-col flex-1 min-h-0 border-t border-slate-700 pt-3">
+          <div class="text-xs text-slate-400 font-semibold mb-1.5">In-Game Chat</div>
+          <div id="chat-box" class="bg-slate-900 rounded-lg p-2.5 flex-1 overflow-y-auto text-xs space-y-1.5 mb-2">
+            <div class="text-slate-500 italic">Welcome to Chess Arena!</div>
+          </div>
+          <div class="flex gap-1.5 mb-2">
+            <button onclick="sendQuickChat('Good luck!')" class="bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-[11px]">Good luck!</button>
+            <button onclick="sendQuickChat('Nice move!')" class="bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-[11px]">Nice move!</button>
+            <button onclick="sendQuickChat('Good game!')" class="bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-[11px]">GG!</button>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="chat-input" type="text" placeholder="Type a message..." onkeydown="if(event.key==='Enter') sendChat()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+            <button onclick="sendChat()" class="bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-950">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PIECES = {
+      wP: '♙', wR: '♖', wN: '♘', wB: '♗', wQ: '♕', wK: '♔',
+      bP: '♟', bR: '♜', bN: '♞', bB: '♝', bQ: '♛', bK: '♚'
+    };
+
+let playerElo = 300;
+let eloHistory =;
+let stats = { w: 0, l: 0, d: 0 };
+let selectedTime = 180;
+let game = new Chess();
+let selectedSquare = null;
+let mode = 'bot'; // 'bot' or 'room'
+let botRating = 400;
+let roomCode = null;
+let roomReady = false;
+let playerColor = 'w';
+let whiteTime = 180, blackTime = 180;
+let clockInterval = null;
+let gameOver = false;
+function setTimeControl(sec, btn) {
+selectedTime = sec;
+document.querySelectorAll('.tc-btn').forEach(b => {
+b.className = 'tc-btn bg-slate-700 hover:bg-slate-600 py-2.5 rounded-lg font-medium text-sm border border-transparent';
+});
+btn.className = 'tc-btn bg-emerald-600 py-2.5 rounded-lg font-medium text-sm border border-emerald-400';
+}
+function updateMenuUI() {
+document.getElementById('menu-elo').textContent = ${playerElo} Elo;
+document.getElementById('menu-record').textContent = ${stats.w}W / ${stats.l}L / ${stats.d}D;
+const histEl = document.getElementById('elo-history');
+histEl.innerHTML = eloHistory.map((e, i) =>
+<span class="px-2.5 py-1 rounded bg-slate-800 text-slate-200">${i === 0 ? 'Start' : 'G' + i}: ${e}</span>
+).join('');
+}
+function startBotGame() {
+mode = 'bot';
+playerColor = 'w';
+roomReady = true;
+botRating = parseInt(document.getElementById('bot-elo').value, 10);
+document.getElementById('room-banner').classList.add('hidden');
+document.getElementById('white-name').textContent = You (${playerElo} Elo);
+document.getElementById('black-name').textContent = Bot (${botRating} Elo);
+initMatch();
+}
+function createRoom() {
+mode = 'room';
+playerColor = 'w';
+roomReady = false;
+roomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+document.getElementById('room-banner').classList.remove('hidden');
+document.getElementById('display-room-code').textContent = roomCode;
+document.getElementById('room-status-text').textContent = 'Waiting for opponent to join...';
+document.getElementById('sim-join-btn').classList.remove('hidden');
+document.getElementById('white-name').textContent = You - Host (${playerElo} Elo);
+document.getElementById('black-name').textContent = Waiting for player...;
+initMatch();
+syncRoomState();
+}
+function joinRoom() {
+const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+if (!code) return alert('Please enter a room code.');
+mode = 'room';
+playerColor = 'b';
+roomCode = code;
+roomReady = true;
+document.getElementById('room-banner').classList.remove('hidden');
+document.getElementById('display-room-code').textContent = roomCode;
+document.getElementById('room-status-text').textContent = 'Connected! Match live.';
+document.getElementById('sim-join-btn').classList.add('hidden');
+document.getElementById('white-name').textContent = Host (White);
+document.getElementById('black-name').textContent = You (${playerElo} Elo);
+initMatch();
+localStorage.setItem('chess_room_' + roomCode, JSON.stringify({ joined: true, fen: game.fen(), chat: ['Opponent joined the room!'] }));
+}
+function simulateOpponentJoin() {
+roomReady = true;
+document.getElementById('room-status-text').textContent = 'Opponent joined! Match live.';
+document.getElementById('sim-join-btn').classList.add('hidden');
+document.getElementById('black-name').textContent = Guest Player (320 Elo);
+addChatMessage('System', 'Opponent has joined the room. Good luck!');
+}
+function initMatch() {
+game.reset();
+selectedSquare = null;
+gameOver = false;
+whiteTime = selectedTime;
+blackTime = selectedTime;
+document.getElementById('menu-screen').classList.add('hidden');
+document.getElementById('game-screen').classList.remove('hidden');
+document.getElementById('move-list').innerHTML = '';
+document.getElementById('chat-box').innerHTML = 'Match started!';
+updateClocksUI();
+renderBoard();
+clearInterval(clockInterval);
+clockInterval = setInterval(tickClock, 1000);
+}
+function tickClock() {
+if (gameOver || !roomReady) return;
+if (game.turn() === 'w') {
+whiteTime--;
+if (whiteTime <= 0) endGame('Black wins on time!', playerColor === 'b');
+} else {
+blackTime--;
+if (blackTime <= 0) endGame('White wins on time!', playerColor === 'w');
+}
+updateClocksUI();
+}
+function updateClocksUI() {
+const fmt = s => ${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')};
+document.getElementById('white-clock').textContent = fmt(whiteTime);
+document.getElementById('black-clock').textContent = fmt(blackTime);
+}
+function renderBoard() {
+const boardEl = document.getElementById('board');
+boardEl.innerHTML = '';
+const board = game.board();
+const legalMoves = selectedSquare ? game.moves({ square: selectedSquare, verbose: true }).map(m => m.to) : [];
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+const row = playerColor === 'w' ? r : 7 - r;
+const col = playerColor === 'w' ? c : 7 - c;
+const sqName = 'abcdefgh'[col] + (8 - row);
+const sqEl = document.createElement('div');
+const isLight = (row + col) % 2 === 0;
+sqEl.className = square ${isLight ? 'light-sq' : 'dark-sq'};
+if (selectedSquare === sqName) sqEl.classList.add('selected-sq');
+if (legalMoves.includes(sqName)) sqEl.classList.add('hint-dot');
+const piece = board[row][col];
+if (piece) {
+sqEl.textContent = PIECES[piece.color + piece.type.toUpperCase()];
+sqEl.style.color = piece.color === 'w' ? '#ffffff' : '#111827';
+sqEl.style.textShadow = piece.color === 'w' ? '0 1px 3px rgba(0,0,0,0.8)' : 'none';
+}
+sqEl.onclick = () => onSquareClick(sqName);
+boardEl.appendChild(sqEl);
+}
+}
+document.getElementById('move-list').textContent = game.history().join('  ');
+if (!gameOver) {
+document.getElementById('game-status').textContent = !roomReady
+? 'Waiting for opponent...'
+: (game.turn() === 'w' ? 'White to move' : 'Black to move');
+}
+}
+function onSquareClick(sq) {
+if (gameOver || !roomReady) return;
+if (mode === 'bot' && game.turn() !== 'w') return;
+if (mode === 'room' && game.turn() !== playerColor) return;
+if (selectedSquare) {
+const move = game.move({ from: selectedSquare, to: sq, promotion: 'q' });
+selectedSquare = null;
+if (move) {
+renderBoard();
+checkGameEnd();
+if (mode === 'room') syncRoomState();
+if (mode === 'bot' && !gameOver) setTimeout(makeBotMove, 450);
+return;
+}
+}
+const piece = game.get(sq);
+if (piece && piece.color === game.turn()) {
+selectedSquare = sq;
+} else {
+selectedSquare = null;
+}
+renderBoard();
+}
+function makeBotMove() {
+if (gameOver) return;
+const moves = game.moves({ verbose: true });
+if (moves.length === 0) return;
+// Simple capture preference scaled lightly by Elo
+const captures = moves.filter(m => m.captured);
+const pick = (captures.length && Math.random() < botRating / 1600)
+? captures[Math.floor(Math.random() * captures.length)]
+: moves[Math.floor(Math.random() * moves.length)];
+game.move(pick);
+renderBoard();
+checkGameEnd();
+}
+function checkGameEnd() {
+if (game.in_checkmate()) {
+const whiteWon = game.turn() === 'b';
+endGame(whiteWon ? 'Checkmate! White wins.' : 'Checkmate! Black wins.', (whiteWon && playerColor === 'w') || (!whiteWon && playerColor === 'b'));
+} else if (game.in_draw()) {
+endGame('Game drawn!', 'draw');
+}
+}
+function endGame(message, outcome) {
+gameOver = true;
+clearInterval(clockInterval);
+const oppElo = mode === 'bot' ? botRating : 320;
+const expected = 1 / (1 + Math.pow(10, (oppElo - playerElo) / 400));
+let score = 0.5;
+if (outcome === true) { score = 1; stats.w++; }
+else if (outcome === false) { score = 0; stats.l++; }
+else { stats.d++; }
+const delta = Math.round(32 * (score - expected));
+playerElo = Math.max(100, playerElo + delta);
+eloHistory.push(playerElo);
+const sign = delta >= 0 ? +${delta} : ${delta};
+document.getElementById('game-status').textContent = ${message} (${sign} Elo);
+addChatMessage('System', ${message} Your new rating: ${playerElo} Elo (${sign}));
+}
+function offerDraw() {
+if (gameOver || !roomReady) return;
+addChatMessage('You', 'Offered a draw.');
+if (mode === 'bot') {
+if (game.history().length >= 10 && Math.random() > 0.5) {
+endGame('Bot accepted your draw offer.', 'draw');
+} else {
+addChatMessage('Bot', 'Draw declined—let’s keep playing!');
+}
+} else {
+endGame('Draw agreed.', 'draw');
+}
+}
+function resignGame() {
+if (gameOver) return;
+endGame('You resigned.', false);
+}
+function sendQuickChat(text) {
+addChatMessage('You', text);
+if (mode === 'room') syncRoomState(text);
+}
+function sendChat() {
+const input = document.getElementById('chat-input');
+const text = input.value.trim();
+if (!text) return;
+input.value = '';
+addChatMessage('You', text);
+if (mode === 'room') syncRoomState(text);
+}
+function addChatMessage(sender, text) {
+const box = document.getElementById('chat-box');
+const div = document.createElement('div');
+div.innerHTML = <span class="font-bold text-emerald-400">${sender}:</span> <span class="text-slate-200">${text}</span>;
+box.appendChild(div);
+box.scrollTop = box.scrollHeight;
+}
+function syncRoomState(chatMsg) {
+if (!roomCode) return;
+const payload = { joined: roomReady, fen: game.fen(), lastChat: chatMsg || null };
+localStorage.setItem('chess_room_' + roomCode, JSON.stringify(payload));
+}
+window.addEventListener('storage', (e) => {
+if (mode === 'room' && roomCode && e.key === 'chess_room_' + roomCode && e.newValue) {
+const data = JSON.parse(e.newValue);
+if (data.joined && !roomReady) {
+roomReady = true;
+document.getElementById('room-status-text').textContent = 'Opponent joined! Match live.';
+document.getElementById('sim-join-btn').classList.add('hidden');
+document.getElementById('black-name').textContent = 'Opponent (Connected)';
+}
+if (data.fen && data.fen !== game.fen()) {
+game.load(data.fen);
+renderBoard();
+checkGameEnd();
+}
+if (data.lastChat) {
+addChatMessage('Opponent', data.lastChat);
+}
+}
+});
+function backToMenu() {
+clearInterval(clockInterval);
+updateMenuUI();
+document.getElementById('game-screen').classList.add('hidden');
+document.getElementById('menu-screen').classList.remove('hidden');
+}
