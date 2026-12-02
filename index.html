@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chess Arena - 300 Elo Simulator</title>
-  <script src="https://unpkg.com"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f1f5f9; min-height: 100vh; padding: 24px 16px; }
@@ -78,9 +77,9 @@
 
       <span class="label">Time Control</span>
       <div class="tc-grid">
-        <button type="button" class="tc-btn" data-sec="60">⚡ Bullet (1m)</button>
-        <button type="button" class="tc-btn active" data-sec="180">🔥 Blitz (3m)</button>
-        <button type="button" class="tc-btn" data-sec="600">⏱️ Rapid (10m)</button>
+        <button type="button" class="tc-btn" onclick="selectTime(60, this)">⚡ Bullet (1m)</button>
+        <button type="button" class="tc-btn active" onclick="selectTime(180, this)">🔥 Blitz (3m)</button>
+        <button type="button" class="tc-btn" onclick="selectTime(600, this)">⏱️ Rapid (10m)</button>
       </div>
 
       <div class="modes-grid">
@@ -94,15 +93,15 @@
             <option value="1000">Sven (1000 Elo - Club)</option>
             <option value="1400">Nadia (1400 Elo - Intermediate)</option>
           </select>
-          <button type="button" id="btn-start-bot" class="btn-green">Play Ranked Match</button>
+          <button type="button" class="btn-green" onclick="startBotGame()">Play Ranked Match</button>
         </div>
 
         <div class="section" style="margin:0;">
           <h3 style="margin-bottom:10px;">🌐 Online Multiplayer Room</h3>
-          <button type="button" id="btn-create-room" class="btn-blue">+ Create Room Code</button>
+          <button type="button" class="btn-blue" onclick="createRoom()">+ Create Room Code</button>
           <div class="row">
             <input id="join-code-input" type="text" maxlength="6" placeholder="ENTER CODE" style="text-transform:uppercase;" />
-            <button type="button" id="btn-join-room" class="btn-gray">Join</button>
+            <button type="button" class="btn-gray" onclick="joinRoom()">Join</button>
           </div>
           <p style="font-size:12px; color:#94a3b8; margin-top:8px;">Share your room code with a friend on any device to play live.</p>
         </div>
@@ -119,8 +118,8 @@
         <span id="room-status-text" style="margin-left:10px; font-size:14px; color:#fcd34d;">Waiting for opponent...</span>
       </div>
       <div class="row">
-        <button type="button" id="btn-copy-code" style="background:#2563eb; color:#fff; padding:8px 12px; font-size:12px;">Copy Code</button>
-        <button type="button" id="sim-join-btn" style="background:#f59e0b; color:#000; padding:8px 12px; font-size:12px;">Test Solo</button>
+        <button type="button" style="background:#2563eb; color:#fff; padding:8px 12px; font-size:12px;" onclick="copyRoomCode()">Copy Code</button>
+        <button type="button" id="sim-join-btn" style="background:#f59e0b; color:#000; padding:8px 12px; font-size:12px;" onclick="simulateOpponentJoin()">Test Solo</button>
       </div>
     </div>
 
@@ -140,12 +139,12 @@
       <div class="side-panel">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:10px;">
           <span id="game-status" style="font-weight:700; color:#34d399; font-size:14px;">White to move</span>
-          <button type="button" id="btn-exit-menu" style="background:none; color:#94a3b8; text-decoration:underline; font-size:12px;">Exit Menu</button>
+          <button type="button" style="background:none; color:#94a3b8; text-decoration:underline; font-size:12px;" onclick="exitMenu()">Exit Menu</button>
         </div>
 
         <div class="row" style="margin-bottom:8px;">
-          <button type="button" id="btn-offer-draw" class="btn-gray" style="flex:1; font-size:12px;">🤝 Offer Draw</button>
-          <button type="button" id="btn-resign" class="btn-red" style="flex:1; font-size:12px;">🏳️ Resign</button>
+          <button type="button" class="btn-gray" style="flex:1; font-size:12px;" onclick="offerDraw()">🤝 Offer Draw</button>
+          <button type="button" class="btn-red" style="flex:1; font-size:12px;" onclick="resignGame()">🏳️ Resign</button>
         </div>
 
         <span class="label" style="margin-bottom:2px;">Move List</span>
@@ -154,47 +153,66 @@
         <span class="label" style="margin-bottom:4px;">In-Game Chat</span>
         <div id="chat-box" class="chat-box"></div>
         <div class="row" style="margin-bottom:6px;">
-          <button type="button" class="btn-gray quick-chat" style="padding:4px 8px; font-size:11px;" data-msg="Good luck!">Good luck!</button>
-          <button type="button" class="btn-gray quick-chat" style="padding:4px 8px; font-size:11px;" data-msg="Nice move!">Nice move!</button>
-onst SYMBOLS = { wP:'♙', wR:'♖', wN:'♘', wB:'♗', wQ:'♕', wK:'♔', bP:'♟', bR:'♜', bN:'♞', bB:'♝', bQ:'♛', bK:'♚' };
-let playerElo = 300;
-let eloHistory = Array.of(300);
-let stats = { w: 0, l: 0, d: 0 };
-let selectedTime = 180;
-let boardState = Array.of();
-let turn = 'w';
-let selected = null;
-let legalTargets = Array.of();
-let moveHistory = Array.of();
-let mode = 'bot';
-let botRating = 400;
-let roomCode = null;
-let roomReady = true;
-let playerColor = 'w';
-let whiteTime = 180;
-let blackTime = 180;
-let clockTimer = null;
-let gameOver = false;
-let peer = null;
-let conn = null;
+          <button type="button" class="btn-gray" style="padding:4px 8px; font-size:11px;" onclick="sendQuickChat('Good luck!')">Good luck!</button>
+Nice move!
+GG!
+
+
+
+Send
+
+
+
+var SYMBOLS = { wP:'♙', wR:'♖', wN:'♘', wB:'♗', wQ:'♕', wK:'♔', bP:'♟', bR:'♜', bN:'♞', bB:'♝', bQ:'♛', bK:'♚' };
+var playerElo = 300;
+var eloHistory = new Array(1);
+eloHistory[0] = 300;
+var stats = { w: 0, l: 0, d: 0 };
+var selectedTime = 180;
+var boardState = new Array();
+var turn = 'w';
+var selected = null;
+var legalTargets = new Array();
+var moveHistory = new Array();
+var mode = 'bot';
+var botRating = 400;
+var roomCode = null;
+var roomReady = true;
+var playerColor = 'w';
+var whiteTime = 180;
+var blackTime = 180;
+var clockTimer = null;
+var gameOver = false;
+var peer = null;
+var conn = null;
 function createInitialBoard() {
-return Array.of(
-Array.of('bR','bN','bB','bQ','bK','bB','bN','bR'),
-Array.of('bP','bP','bP','bP','bP','bP','bP','bP'),
-Array.of(null,null,null,null,null,null,null,null),
-Array.of(null,null,null,null,null,null,null,null),
-Array.of(null,null,null,null,null,null,null,null),
-Array.of(null,null,null,null,null,null,null,null),
-Array.of('wP','wP','wP','wP','wP','wP','wP','wP'),
-Array.of('wR','wN','wB','wQ','wK','wB','wN','wR')
-);
+var b = new Array(8);
+b[0] = new Array('bR','bN','bB','bQ','bK','bB','bN','bR');
+b[1] = new Array('bP','bP','bP','bP','bP','bP','bP','bP');
+b[2] = new Array(null,null,null,null,null,null,null,null);
+b[3] = new Array(null,null,null,null,null,null,null,null);
+b[4] = new Array(null,null,null,null,null,null,null,null);
+b[5] = new Array(null,null,null,null,null,null,null,null);
+b[6] = new Array('wP','wP','wP','wP','wP','wP','wP','wP');
+b[7] = new Array('wR','wN','wB','wQ','wK','wB','wN','wR');
+return b;
+}
+function selectTime(sec, btn) {
+selectedTime = sec;
+var btns = document.querySelectorAll('.tc-btn');
+for (var i = 0; i < btns.length; i++) {
+btns[i].classList.remove('active');
+}
+btn.classList.add('active');
 }
 function updateMenuUI() {
 document.getElementById('menu-elo').textContent = playerElo + ' Elo';
 document.getElementById('menu-record').textContent = stats.w + 'W / ' + stats.l + 'L / ' + stats.d + 'D';
-document.getElementById('elo-history').innerHTML = eloHistory.map(function(e, i) {
-return '' + (i === 0 ? 'Start' : 'G' + i) + ': ' + e + '';
-}).join('');
+var html = '';
+for (var i = 0; i < eloHistory.length; i++) {
+html += '' + (i === 0 ? 'Start' : 'G' + i) + ': ' + eloHistory[i] + '';
+}
+document.getElementById('elo-history').innerHTML = html;
 }
 function startBotGame() {
 mode = 'bot';
@@ -205,6 +223,19 @@ document.getElementById('room-banner').classList.add('hidden');
 document.getElementById('bottom-player-name').textContent = 'You (' + playerElo + ' Elo)';
 document.getElementById('top-player-name').textContent = 'Bot (' + botRating + ' Elo)';
 initMatch();
+}
+function loadPeerScript(callback) {
+if (typeof Peer !== 'undefined') {
+callback();
+return;
+}
+var s = document.createElement('script');
+s.src = 'unpkg.com';
+s.onload = callback;
+s.onerror = function() {
+addChat('System', 'Online relay unavailable—use Test Solo or open two tabs.');
+};
+document.head.appendChild(s);
 }
 function createRoom() {
 mode = 'room';
@@ -218,7 +249,7 @@ document.getElementById('sim-join-btn').classList.remove('hidden');
 document.getElementById('bottom-player-name').textContent = 'You - White (' + playerElo + ' Elo)';
 document.getElementById('top-player-name').textContent = 'Waiting for Black...';
 initMatch();
-if (typeof Peer !== 'undefined') {
+loadPeerScript(function() {
 if (peer) peer.destroy();
 peer = new Peer('chessarena-' + roomCode);
 peer.on('connection', function(connection) {
@@ -232,12 +263,12 @@ addChat('System', 'Opponent connected! Your move.');
 conn.send({ type: 'init', time: selectedTime, hostElo: playerElo });
 renderBoard();
 });
-}
+});
 }
 function joinRoom() {
-const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+var code = document.getElementById('join-code-input').value.trim().toUpperCase();
 if (!code) {
-alert('Enter a 6-character room code first.');
+alert('Enter a room code first.');
 return;
 }
 mode = 'room';
@@ -251,7 +282,7 @@ document.getElementById('sim-join-btn').classList.add('hidden');
 document.getElementById('bottom-player-name').textContent = 'You - Black (' + playerElo + ' Elo)';
 document.getElementById('top-player-name').textContent = 'Host - White';
 initMatch();
-if (typeof Peer !== 'undefined') {
+loadPeerScript(function() {
 if (peer) peer.destroy();
 peer = new Peer();
 peer.on('open', function() {
@@ -264,7 +295,7 @@ addChat('System', 'Connected to room ' + roomCode + '!');
 renderBoard();
 });
 });
-}
+});
 }
 function setupPeerEvents() {
 if (!conn) return;
@@ -293,6 +324,12 @@ endGame('Opponent resigned! You win.', true);
 }
 });
 }
+function copyRoomCode() {
+if (roomCode && navigator.clipboard) {
+navigator.clipboard.writeText(roomCode);
+addChat('System', 'Room code copied: ' + roomCode);
+}
+}
 function simulateOpponentJoin() {
 roomReady = true;
 document.getElementById('room-status-text').textContent = 'Test mode active! Control both sides.';
@@ -305,8 +342,8 @@ function initMatch() {
 boardState = createInitialBoard();
 turn = 'w';
 selected = null;
-legalTargets = Array.of();
-moveHistory = Array.of();
+legalTargets = new Array();
+moveHistory = new Array();
 gameOver = false;
 whiteTime = selectedTime;
 blackTime = selectedTime;
@@ -330,96 +367,110 @@ updateClocks();
 }, 1000);
 }
 function updateClocks() {
-const fmt = function(s) {
-const mins = String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0');
-const secs = String(Math.max(0, s) % 60).padStart(2, '0');
+function fmt(s) {
+var mins = String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0');
+var secs = String(Math.max(0, s) % 60).padStart(2, '0');
 return mins + ':' + secs;
-};
+}
 document.getElementById('bottom-clock').textContent = fmt(playerColor === 'w' ? whiteTime : blackTime);
 document.getElementById('top-clock').textContent = fmt(playerColor === 'w' ? blackTime : whiteTime);
 }
 function getPseudoMoves(r, c, b) {
-const p = b.at(r).at(c);
-if (!p) return Array.of();
-const color = p.charAt(0);
-const type = p.charAt(1);
-const moves = Array.of();
-const add = function(nr, nc) {
+var p = b[r][c];
+if (!p) return new Array();
+var color = p.charAt(0);
+var type = p.charAt(1);
+var moves = new Array();
+function add(nr, nc) {
 if (nr < 0 || nr > 7 || nc < 0 || nc > 7) return false;
-const target = b.at(nr).at(nc);
+var target = b[nr][nc];
 if (!target) {
-moves.push(Array.of(nr, nc));
+moves.push(new Array(nr, nc));
 return true;
 }
 if (target.charAt(0) !== color) {
-moves.push(Array.of(nr, nc));
+moves.push(new Array(nr, nc));
 }
 return false;
-};
+}
 if (type === 'P') {
-const dir = color === 'w' ? -1 : 1;
-const startRow = color === 'w' ? 6 : 1;
-if (r + dir >= 0 && r + dir <= 7 && !b.at(r + dir).at(c)) {
-moves.push(Array.of(r + dir, c));
-if (r === startRow && !b.at(r + 2 * dir).at(c)) {
-moves.push(Array.of(r + 2 * dir, c));
+var dir = color === 'w' ? -1 : 1;
+var startRow = color === 'w' ? 6 : 1;
+if (r + dir >= 0 && r + dir <= 7 && !b[r + dir][c]) {
+moves.push(new Array(r + dir, c));
+if (r === startRow && !b[r + 2 * dir][c]) {
+moves.push(new Array(r + 2 * dir, c));
 }
 }
-Array.of(-1, 1).forEach(function(dc) {
+var dcs = new Array(-1, 1);
+for (var k = 0; k < dcs.length; k++) {
+var dc = dcs[k];
 if (r + dir >= 0 && r + dir <= 7 && c + dc >= 0 && c + dc <= 7) {
-const diag = b.at(r + dir).at(c + dc);
+var diag = b[r + dir][c + dc];
 if (diag && diag.charAt(0) !== color) {
-moves.push(Array.of(r + dir, c + dc));
+moves.push(new Array(r + dir, c + dc));
 }
 }
-});
+}
 }
 if (type === 'N') {
-Array.of(
-Array.of(-2,-1), Array.of(-2,1), Array.of(-1,-2), Array.of(-1,2),
-Array.of(1,-2), Array.of(1,2), Array.of(2,-1), Array.of(2,1)
-).forEach(function(d) { add(r + d.at(0), c + d.at(1)); });
+var nd = new Array(
+new Array(-2,-1), new Array(-2,1), new Array(-1,-2), new Array(-1,2),
+new Array(1,-2), new Array(1,2), new Array(2,-1), new Array(2,1)
+);
+for (var i = 0; i < nd.length; i++) add(r + nd[i][0], c + nd[i][1]);
 }
 if (type === 'K') {
-Array.of(
-Array.of(-1,-1), Array.of(-1,0), Array.of(-1,1), Array.of(0,-1),
-Array.of(0,1), Array.of(1,-1), Array.of(1,0), Array.of(1,1)
-).forEach(function(d) { add(r + d.at(0), c + d.at(1)); });
+var kd = new Array(
+new Array(-1,-1), new Array(-1,0), new Array(-1,1), new Array(0,-1),
+new Array(0,1), new Array(1,-1), new Array(1,0), new Array(1,1)
+);
+for (var i = 0; i < kd.length; i++) add(r + kd[i][0], c + kd[i][1]);
 }
 if (type === 'R' || type === 'Q') {
-Array.of(Array.of(1,0), Array.of(-1,0), Array.of(0,1), Array.of(0,-1)).forEach(function(d) {
-for (let i = 1; i < 8; i++) {
-if (!add(r + d.at(0) * i, c + d.at(1) * i)) break;
+var rd = new Array(new Array(1,0), new Array(-1,0), new Array(0,1), new Array(0,-1));
+for (var d = 0; d < rd.length; d++) {
+for (var step = 1; step < 8; step++) {
+if (!add(r + rd[d][0] * step, c + rd[d][1] * step)) break;
 }
-});
+}
 }
 if (type === 'B' || type === 'Q') {
-Array.of(Array.of(1,1), Array.of(1,-1), Array.of(-1,1), Array.of(-1,-1)).forEach(function(d) {
-for (let i = 1; i < 8; i++) {
-if (!add(r + d.at(0) * i, c + d.at(1) * i)) break;
+var bd = new Array(new Array(1,1), new Array(1,-1), new Array(-1,1), new Array(-1,-1));
+for (var d = 0; d < bd.length; d++) {
+for (var step = 1; step < 8; step++) {
+if (!add(r + bd[d][0] * step, c + bd[d][1] * step)) break;
 }
-});
+}
 }
 return moves;
 }
+function isTarget(r, c) {
+for (var i = 0; i < legalTargets.length; i++) {
+if (legalTargets[i][0] === r && legalTargets[i][1] === c) return true;
+}
+return false;
+}
 function renderBoard() {
-const el = document.getElementById('board');
+var el = document.getElementById('board');
 el.innerHTML = '';
-for (let r = 0; r < 8; r++) {
-for (let c = 0; c < 8; c++) {
-const row = playerColor === 'w' ? r : 7 - r;
-const col = playerColor === 'w' ? c : 7 - c;
-const sq = document.createElement('div');
+for (var r = 0; r < 8; r++) {
+for (var c = 0; c < 8; c++) {
+var row = playerColor === 'w' ? r : 7 - r;
+var col = playerColor === 'w' ? c : 7 - c;
+var sq = document.createElement('div');
 sq.className = 'sq ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
-if (selected && selected.at(0) === row && selected.at(1) === col) sq.classList.add('sel');
-if (legalTargets.some(function(t) { return t.at(0) === row && t.at(1) === col; })) sq.classList.add('hint');
-const piece = boardState.at(row).at(col);
+if (selected && selected[0] === row && selected[1] === col) sq.classList.add('sel');
+if (isTarget(row, col)) sq.classList.add('hint');
+var piece = boardState[row][col];
 if (piece) {
 sq.textContent = SYMBOLS[piece];
 sq.style.color = piece.charAt(0) === 'w' ? '#ffffff' : '#111827';
 sq.style.textShadow = piece.charAt(0) === 'w' ? '0 1px 3px rgba(0,0,0,0.85)' : 'none';
 }
-sq.addEventListener('click', function() { clickSquare(row, col); });
+(function(rr, cc) {
+sq.onclick = function() { clickSquare(rr, cc); };
+})(row, col);
 el.appendChild(sq);
 }
 }
@@ -434,38 +485,38 @@ function clickSquare(r, c) {
 if (gameOver || !roomReady) return;
 if (mode === 'bot' && turn !== 'w') return;
 if (mode === 'room' && conn && turn !== playerColor) return;
-if (selected && legalTargets.some(function(t) { return t.at(0) === r && t.at(1) === c; })) {
-const fr = selected.at(0);
-const fc = selected.at(1);
+if (selected && isTarget(r, c)) {
+var fr = selected[0];
+var fc = selected[1];
 executeMove(fr, fc, r, c);
 selected = null;
-legalTargets = Array.of();
+legalTargets = new Array();
 renderBoard();
 if (mode === 'room' && conn) conn.send({ type: 'move', fr: fr, fc: fc, tr: r, tc: c });
 if (mode === 'bot' && !gameOver) setTimeout(botMove, 400);
 return;
 }
-const p = boardState.at(r).at(c);
+var p = boardState[r][c];
 if (p && p.charAt(0) === turn) {
-selected = Array.of(r, c);
+selected = new Array(r, c);
 legalTargets = getPseudoMoves(r, c, boardState);
 } else {
 selected = null;
-legalTargets = Array.of();
+legalTargets = new Array();
 }
 renderBoard();
 }
 function executeMove(fr, fc, tr, tc) {
-const piece = boardState.at(fr).at(fc);
+var piece = boardState[fr][fc];
 if (!piece) return;
-const captured = boardState.at(tr).at(tc);
-boardState.at(tr)[tc] = (piece.charAt(1) === 'P' && (tr === 0 || tr === 7)) ? piece.charAt(0) + 'Q' : piece;
-boardState.at(fr)[fc] = null;
-const files = 'abcdefgh';
-const notation = (piece.charAt(1) === 'P' ? '' : piece.charAt(1)) + files.charAt(tc) + (8 - tr);
+var captured = boardState[tr][tc];
+boardState[tr][tc] = (piece.charAt(1) === 'P' && (tr === 0 || tr === 7)) ? piece.charAt(0) + 'Q' : piece;
+boardState[fr][fc] = null;
+var files = 'abcdefgh';
+var notation = (piece.charAt(1) === 'P' ? '' : piece.charAt(1)) + files.charAt(tc) + (8 - tr);
 moveHistory.push(notation);
 if (captured && captured.charAt(1) === 'K') {
-const whiteWon = piece.charAt(0) === 'w';
+var whiteWon = piece.charAt(0) === 'w';
 endGame(whiteWon ? 'King captured! White wins.' : 'King captured! Black wins.', (whiteWon && playerColor === 'w') || (!whiteWon && playerColor === 'b'));
 return;
 }
@@ -473,14 +524,20 @@ turn = turn === 'w' ? 'b' : 'w';
 }
 function botMove() {
 if (gameOver) return;
-const all = Array.of();
-for (let r = 0; r < 8; r++) {
-for (let c = 0; c < 8; c++) {
-const p = boardState.at(r).at(c);
+var all = new Array();
+var caps = new Array();
+for (var r = 0; r < 8; r++) {
+for (var c = 0; c < 8; c++) {
+var p = boardState[r][c];
 if (p && p.charAt(0) === 'b') {
-getPseudoMoves(r, c, boardState).forEach(function(t) {
-all.push({ fr: r, fc: c, tr: t.at(0), tc: t.at(1), cap: !!boardState.at(t.at(0)).at(t.at(1)) });
-});
+var mvs = getPseudoMoves(r, c, boardState);
+for (var i = 0; i < mvs.length; i++) {
+var tr = mvs[i][0];
+var tc = mvs[i][1];
+var obj = { fr: r, fc: c, tr: tr, tc: tc };
+all.push(obj);
+if (boardState[tr][tc]) caps.push(obj);
+}
 }
 }
 }
@@ -488,62 +545,29 @@ if (!all.length) {
 endGame('Draw - no moves!', 'draw');
 return;
 }
-const caps = all.filter(function(m) { return m.cap; });
-const pick = (caps.length && Math.random() < botRating / 1600)
-? caps.at(Math.floor(Math.random() * caps.length))
-: all.at(Math.floor(Math.random() * all.length));
+var pick = (caps.length && Math.random() < botRating / 1600)
+? caps[Math.floor(Math.random() * caps.length)]
+: all[Math.floor(Math.random() * all.length)];
 executeMove(pick.fr, pick.fc, pick.tr, pick.tc);
 renderBoard();
 }
 function endGame(msg, outcome) {
 gameOver = true;
 clearInterval(clockTimer);
-const oppElo = mode === 'bot' ? botRating : 320;
-const expected = 1 / (1 + Math.pow(10, (oppElo - playerElo) / 400));
-let score = 0.5;
+var oppElo = mode === 'bot' ? botRating : 320;
+var expected = 1 / (1 + Math.pow(10, (oppElo - playerElo) / 400));
+var score = 0.5;
 if (outcome === true) { score = 1; stats.w++; }
 else if (outcome === false) { score = 0; stats.l++; }
 else { stats.d++; }
-const delta = Math.round(32 * (score - expected));
+var delta = Math.round(32 * (score - expected));
 playerElo = Math.max(100, playerElo + delta);
 eloHistory.push(playerElo);
-const sign = delta >= 0 ? '+' + delta : '' + delta;
+var sign = delta >= 0 ? '+' + delta : '' + delta;
 document.getElementById('game-status').textContent = msg + ' (' + sign + ' Elo)';
 addChat('System', msg + ' New rating: ' + playerElo + ' Elo (' + sign + ')');
 }
-function addChat(who, text) {
-const box = document.getElementById('chat-box');
-const line = document.createElement('div');
-line.innerHTML = '' + who + ': ' + text;
-box.appendChild(line);
-box.scrollTop = box.scrollHeight;
-}
-document.addEventListener('DOMContentLoaded', function() {
-document.querySelectorAll('.tc-btn').forEach(function(btn) {
-btn.addEventListener('click', function() {
-selectedTime = parseInt(btn.getAttribute('data-sec'), 10);
-document.querySelectorAll('.tc-btn').forEach(function(b) { b.classList.remove('active'); });
-btn.classList.add('active');
-});
-});
-document.getElementById('btn-start-bot').addEventListener('click', startBotGame);
-document.getElementById('btn-create-room').addEventListener('click', createRoom);
-document.getElementById('btn-join-room').addEventListener('click', joinRoom);
-document.getElementById('sim-join-btn').addEventListener('click', simulateOpponentJoin);
-document.getElementById('btn-copy-code').addEventListener('click', function() {
-if (roomCode && navigator.clipboard) {
-navigator.clipboard.writeText(roomCode);
-addChat('System', 'Room code copied: ' + roomCode);
-}
-});
-document.getElementById('btn-exit-menu').addEventListener('click', function() {
-clearInterval(clockTimer);
-if (peer) { peer.destroy(); peer = null; conn = null; }
-updateMenuUI();
-document.getElementById('game-screen').classList.add('hidden');
-document.getElementById('menu-screen').classList.remove('hidden');
-});
-document.getElementById('btn-offer-draw').addEventListener('click', function() {
+function offerDraw() {
 if (gameOver || !roomReady) return;
 addChat('You', 'Offered a draw.');
 if (mode === 'room' && conn) {
@@ -553,29 +577,35 @@ addChat('Bot', 'Draw declined—play a bit longer!');
 } else {
 endGame('Game drawn by agreement.', 'draw');
 }
-});
-document.getElementById('btn-resign').addEventListener('click', function() {
+}
+function resignGame() {
 if (gameOver) return;
 if (mode === 'room' && conn) conn.send({ type: 'resign' });
 endGame('You resigned.', false);
-});
-document.querySelectorAll('.quick-chat').forEach(function(btn) {
-btn.addEventListener('click', function() {
-const t = btn.getAttribute('data-msg');
+}
+function sendQuickChat(t) {
 addChat('You', t);
 if (mode === 'room' && conn) conn.send({ type: 'chat', text: t });
-});
-});
+}
 function sendChat() {
-const inp = document.getElementById('chat-input');
-const msg = inp.value.trim();
+var inp = document.getElementById('chat-input');
+var msg = inp.value.trim();
 if (!msg) return;
 inp.value = '';
 addChat('You', msg);
 if (mode === 'room' && conn) conn.send({ type: 'chat', text: msg });
 }
-document.getElementById('btn-send-chat').addEventListener('click', sendChat);
-document.getElementById('chat-input').addEventListener('keydown', function(e) {
-if (e.key === 'Enter') sendChat();
-});
-});
+function addChat(who, text) {
+var box = document.getElementById('chat-box');
+var line = document.createElement('div');
+line.innerHTML = '' + who + ': ' + text;
+box.appendChild(line);
+box.scrollTop = box.scrollHeight;
+}
+function exitMenu() {
+clearInterval(clockTimer);
+if (peer) { peer.destroy(); peer = null; conn = null; }
+updateMenuUI();
+document.getElementById('game-screen').classList.add('hidden');
+document.getElementById('menu-screen').classList.remove('hidden');
+}
