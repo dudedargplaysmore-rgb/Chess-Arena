@@ -78,9 +78,9 @@
 
       <span class="label">Time Control</span>
       <div class="tc-grid">
-        <button class="tc-btn" onclick="setTime(60, this)">⚡ Bullet (1m)</button>
-        <button class="tc-btn active" onclick="setTime(180, this)">🔥 Blitz (3m)</button>
-        <button class="tc-btn" onclick="setTime(600, this)">⏱️ Rapid (10m)</button>
+        <button type="button" class="tc-btn" data-sec="60">⚡ Bullet (1m)</button>
+        <button type="button" class="tc-btn active" data-sec="180">🔥 Blitz (3m)</button>
+        <button type="button" class="tc-btn" data-sec="600">⏱️ Rapid (10m)</button>
       </div>
 
       <div class="modes-grid">
@@ -94,15 +94,15 @@
             <option value="1000">Sven (1000 Elo - Club)</option>
             <option value="1400">Nadia (1400 Elo - Intermediate)</option>
           </select>
-          <button class="btn-green" onclick="startBotGame()">Play Ranked Match</button>
+          <button type="button" id="btn-start-bot" class="btn-green">Play Ranked Match</button>
         </div>
 
         <div class="section" style="margin:0;">
           <h3 style="margin-bottom:10px;">🌐 Online Multiplayer Room</h3>
-          <button class="btn-blue" onclick="createRoom()">+ Create Room Code</button>
+          <button type="button" id="btn-create-room" class="btn-blue">+ Create Room Code</button>
           <div class="row">
             <input id="join-code-input" type="text" maxlength="6" placeholder="ENTER CODE" style="text-transform:uppercase;" />
-            <button class="btn-gray" onclick="joinRoom()">Join</button>
+            <button type="button" id="btn-join-room" class="btn-gray">Join</button>
           </div>
           <p style="font-size:12px; color:#94a3b8; margin-top:8px;">Share your room code with a friend on any device to play live.</p>
         </div>
@@ -119,8 +119,8 @@
         <span id="room-status-text" style="margin-left:10px; font-size:14px; color:#fcd34d;">Waiting for opponent...</span>
       </div>
       <div class="row">
-        <button style="background:#2563eb; color:#fff; padding:8px 12px; font-size:12px;" onclick="copyRoomCode()">Copy Code</button>
-        <button id="sim-join-btn" style="background:#f59e0b; color:#000; padding:8px 12px; font-size:12px;" onclick="simulateOpponentJoin()">Test Solo</button>
+        <button type="button" id="btn-copy-code" style="background:#2563eb; color:#fff; padding:8px 12px; font-size:12px;">Copy Code</button>
+        <button type="button" id="sim-join-btn" style="background:#f59e0b; color:#000; padding:8px 12px; font-size:12px;">Test Solo</button>
       </div>
     </div>
 
@@ -140,12 +140,12 @@
       <div class="side-panel">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:10px;">
           <span id="game-status" style="font-weight:700; color:#34d399; font-size:14px;">White to move</span>
-          <button onclick="backToMenu()" style="background:none; color:#94a3b8; text-decoration:underline; font-size:12px;">Exit Menu</button>
+          <button type="button" id="btn-exit-menu" style="background:none; color:#94a3b8; text-decoration:underline; font-size:12px;">Exit Menu</button>
         </div>
 
         <div class="row" style="margin-bottom:8px;">
-          <button class="btn-gray" style="flex:1; font-size:12px;" onclick="offerDraw()">🤝 Offer Draw</button>
-          <button class="btn-red" style="flex:1; font-size:12px;" onclick="resignGame()">🏳️ Resign</button>
+          <button type="button" id="btn-offer-draw" class="btn-gray" style="flex:1; font-size:12px;">🤝 Offer Draw</button>
+          <button type="button" id="btn-resign" class="btn-red" style="flex:1; font-size:12px;">🏳️ Resign</button>
         </div>
 
         <span class="label" style="margin-bottom:2px;">Move List</span>
@@ -154,59 +154,47 @@
         <span class="label" style="margin-bottom:4px;">In-Game Chat</span>
         <div id="chat-box" class="chat-box"></div>
         <div class="row" style="margin-bottom:6px;">
-          <button class="btn-gray" style="padding:4px 8px; font-size:11px;" onclick="sendQuickChat('Good luck!')">Good luck!</button>
-          <button class="btn-gray" style="padding:4px 8px; font-size:11px;" onclick="sendQuickChat('Nice move!')">Nice move!</button>
-GG!
-
-
-
-Send
-
-
-
-const SYMBOLS = { wP:'♙', wR:'♖', wN:'♘', wB:'♗', wQ:'♕', wK:'♔', bP:'♟', bR:'♜', bN:'♞', bB:'♝', bQ:'♛', bK:'♚' };
+          <button type="button" class="btn-gray quick-chat" style="padding:4px 8px; font-size:11px;" data-msg="Good luck!">Good luck!</button>
+          <button type="button" class="btn-gray quick-chat" style="padding:4px 8px; font-size:11px;" data-msg="Nice move!">Nice move!</button>
+onst SYMBOLS = { wP:'♙', wR:'♖', wN:'♘', wB:'♗', wQ:'♕', wK:'♔', bP:'♟', bR:'♜', bN:'♞', bB:'♝', bQ:'♛', bK:'♚' };
 let playerElo = 300;
-let eloHistory =;
+let eloHistory = Array.of(300);
 let stats = { w: 0, l: 0, d: 0 };
 let selectedTime = 180;
-let boardState = [];
+let boardState = Array.of();
 let turn = 'w';
 let selected = null;
-let legalTargets = [];
-let moveHistory = [];
+let legalTargets = Array.of();
+let moveHistory = Array.of();
 let mode = 'bot';
 let botRating = 400;
 let roomCode = null;
 let roomReady = true;
 let playerColor = 'w';
-let whiteTime = 180, blackTime = 180;
+let whiteTime = 180;
+let blackTime = 180;
 let clockTimer = null;
 let gameOver = false;
 let peer = null;
 let conn = null;
 function createInitialBoard() {
-return [
-['bR','bN','bB','bQ','bK','bB','bN','bR'],
-['bP','bP','bP','bP','bP','bP','bP','bP'],
-[null,null,null,null,null,null,null,null],
-[null,null,null,null,null,null,null,null],
-[null,null,null,null,null,null,null,null],
-[null,null,null,null,null,null,null,null],
-['wP','wP','wP','wP','wP','wP','wP','wP'],
-['wR','wN','wB','wQ','wK','wB','wN','wR']
-];
-}
-function setTime(sec, btn) {
-selectedTime = sec;
-document.querySelectorAll('.tc-btn').forEach(b => b.classList.remove('active'));
-btn.classList.add('active');
+return Array.of(
+Array.of('bR','bN','bB','bQ','bK','bB','bN','bR'),
+Array.of('bP','bP','bP','bP','bP','bP','bP','bP'),
+Array.of(null,null,null,null,null,null,null,null),
+Array.of(null,null,null,null,null,null,null,null),
+Array.of(null,null,null,null,null,null,null,null),
+Array.of(null,null,null,null,null,null,null,null),
+Array.of('wP','wP','wP','wP','wP','wP','wP','wP'),
+Array.of('wR','wN','wB','wQ','wK','wB','wN','wR')
+);
 }
 function updateMenuUI() {
 document.getElementById('menu-elo').textContent = playerElo + ' Elo';
-document.getElementById('menu-record').textContent = ${stats.w}W / ${stats.l}L / ${stats.d}D;
-document.getElementById('elo-history').innerHTML = eloHistory.map((e, i) =>
-<span class="pill">${i === 0 ? 'Start' : 'G' + i}: ${e}</span>
-).join('');
+document.getElementById('menu-record').textContent = stats.w + 'W / ' + stats.l + 'L / ' + stats.d + 'D';
+document.getElementById('elo-history').innerHTML = eloHistory.map(function(e, i) {
+return '' + (i === 0 ? 'Start' : 'G' + i) + ': ' + e + '';
+}).join('');
 }
 function startBotGame() {
 mode = 'bot';
@@ -214,8 +202,8 @@ playerColor = 'w';
 roomReady = true;
 botRating = parseInt(document.getElementById('bot-elo').value, 10);
 document.getElementById('room-banner').classList.add('hidden');
-document.getElementById('bottom-player-name').textContent = You (${playerElo} Elo);
-document.getElementById('top-player-name').textContent = Bot (${botRating} Elo);
+document.getElementById('bottom-player-name').textContent = 'You (' + playerElo + ' Elo)';
+document.getElementById('top-player-name').textContent = 'Bot (' + botRating + ' Elo)';
 initMatch();
 }
 function createRoom() {
@@ -227,13 +215,13 @@ document.getElementById('room-banner').classList.remove('hidden');
 document.getElementById('display-room-code').textContent = roomCode;
 document.getElementById('room-status-text').textContent = 'Waiting for opponent to join...';
 document.getElementById('sim-join-btn').classList.remove('hidden');
-document.getElementById('bottom-player-name').textContent = You - White (${playerElo} Elo);
-document.getElementById('top-player-name').textContent = Waiting for Black...;
+document.getElementById('bottom-player-name').textContent = 'You - White (' + playerElo + ' Elo)';
+document.getElementById('top-player-name').textContent = 'Waiting for Black...';
 initMatch();
 if (typeof Peer !== 'undefined') {
 if (peer) peer.destroy();
 peer = new Peer('chessarena-' + roomCode);
-peer.on('connection', (connection) => {
+peer.on('connection', function(connection) {
 conn = connection;
 setupPeerEvents();
 roomReady = true;
@@ -248,7 +236,10 @@ renderBoard();
 }
 function joinRoom() {
 const code = document.getElementById('join-code-input').value.trim().toUpperCase();
-if (!code) return alert('Enter a 6-character room code first.');
+if (!code) {
+alert('Enter a 6-character room code first.');
+return;
+}
 mode = 'room';
 playerColor = 'b';
 roomCode = code;
@@ -257,16 +248,16 @@ document.getElementById('room-banner').classList.remove('hidden');
 document.getElementById('display-room-code').textContent = roomCode;
 document.getElementById('room-status-text').textContent = 'Connecting to host...';
 document.getElementById('sim-join-btn').classList.add('hidden');
-document.getElementById('bottom-player-name').textContent = You - Black (${playerElo} Elo);
-document.getElementById('top-player-name').textContent = Host - White;
+document.getElementById('bottom-player-name').textContent = 'You - Black (' + playerElo + ' Elo)';
+document.getElementById('top-player-name').textContent = 'Host - White';
 initMatch();
 if (typeof Peer !== 'undefined') {
 if (peer) peer.destroy();
 peer = new Peer();
-peer.on('open', () => {
+peer.on('open', function() {
 conn = peer.connect('chessarena-' + roomCode);
 setupPeerEvents();
-conn.on('open', () => {
+conn.on('open', function() {
 roomReady = true;
 document.getElementById('room-status-text').textContent = 'Connected! Waiting for White...';
 addChat('System', 'Connected to room ' + roomCode + '!');
@@ -277,11 +268,11 @@ renderBoard();
 }
 function setupPeerEvents() {
 if (!conn) return;
-conn.on('data', (data) => {
+conn.on('data', function(data) {
 if (data.type === 'init') {
 whiteTime = data.time;
 blackTime = data.time;
-document.getElementById('top-player-name').textContent = Host - White (${data.hostElo} Elo);
+document.getElementById('top-player-name').textContent = 'Host - White (' + data.hostElo + ' Elo)';
 updateClocks();
 } else if (data.type === 'move') {
 executeMove(data.fr, data.fc, data.tr, data.tc);
@@ -302,12 +293,6 @@ endGame('Opponent resigned! You win.', true);
 }
 });
 }
-function copyRoomCode() {
-if (roomCode && navigator.clipboard) {
-navigator.clipboard.writeText(roomCode);
-addChat('System', 'Room code copied: ' + roomCode);
-}
-}
 function simulateOpponentJoin() {
 roomReady = true;
 document.getElementById('room-status-text').textContent = 'Test mode active! Control both sides.';
@@ -320,8 +305,8 @@ function initMatch() {
 boardState = createInitialBoard();
 turn = 'w';
 selected = null;
-legalTargets = [];
-moveHistory = [];
+legalTargets = Array.of();
+moveHistory = Array.of();
 gameOver = false;
 whiteTime = selectedTime;
 blackTime = selectedTime;
@@ -332,45 +317,89 @@ document.getElementById('chat-box').innerHTML = 'Match initialized!';
 updateClocks();
 renderBoard();
 clearInterval(clockTimer);
-clockTimer = setInterval(() => {
+clockTimer = setInterval(function() {
 if (gameOver || !roomReady) return;
-if (turn === 'w') { whiteTime--; if (whiteTime <= 0) endGame('Black wins on time!', playerColor === 'b'); }
-else { blackTime--; if (blackTime <= 0) endGame('White wins on time!', playerColor === 'w'); }
+if (turn === 'w') {
+whiteTime--;
+if (whiteTime <= 0) endGame('Black wins on time!', playerColor === 'b');
+} else {
+blackTime--;
+if (blackTime <= 0) endGame('White wins on time!', playerColor === 'w');
+}
 updateClocks();
 }, 1000);
 }
 function updateClocks() {
-const fmt = s => ${String(Math.floor(Math.max(0,s)/60)).padStart(2,'0')}:${String(Math.max(0,s)%60).padStart(2,'0')};
+const fmt = function(s) {
+const mins = String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0');
+const secs = String(Math.max(0, s) % 60).padStart(2, '0');
+return mins + ':' + secs;
+};
 document.getElementById('bottom-clock').textContent = fmt(playerColor === 'w' ? whiteTime : blackTime);
 document.getElementById('top-clock').textContent = fmt(playerColor === 'w' ? blackTime : whiteTime);
 }
 function getPseudoMoves(r, c, b) {
-const p = b[r][c];
-if (!p) return [];
-const color = p[0], type = p[1], moves = [];
-const add = (nr, nc) => {
+const p = b.at(r).at(c);
+if (!p) return Array.of();
+const color = p.charAt(0);
+const type = p.charAt(1);
+const moves = Array.of();
+const add = function(nr, nc) {
 if (nr < 0 || nr > 7 || nc < 0 || nc > 7) return false;
-if (!b[nr][nc]) { moves.push([nr, nc]); return true; }
-if (b[nr][nc][0] !== color) { moves.push([nr, nc]); }
+const target = b.at(nr).at(nc);
+if (!target) {
+moves.push(Array.of(nr, nc));
+return true;
+}
+if (target.charAt(0) !== color) {
+moves.push(Array.of(nr, nc));
+}
 return false;
 };
 if (type === 'P') {
 const dir = color === 'w' ? -1 : 1;
 const startRow = color === 'w' ? 6 : 1;
-if (r + dir >= 0 && r + dir <= 7 && !b[r + dir][c]) {
-moves.push([r + dir, c]);
-if (r === startRow && !b[r + 2 * dir][c]) moves.push([r + 2 * dir, c]);
+if (r + dir >= 0 && r + dir <= 7 && !b.at(r + dir).at(c)) {
+moves.push(Array.of(r + dir, c));
+if (r === startRow && !b.at(r + 2 * dir).at(c)) {
+moves.push(Array.of(r + 2 * dir, c));
 }
-[-1, 1].forEach(dc => {
+}
+Array.of(-1, 1).forEach(function(dc) {
 if (r + dir >= 0 && r + dir <= 7 && c + dc >= 0 && c + dc <= 7) {
-if (b[r + dir][c + dc] && b[r + dir][c + dc][0] !== color) moves.push([r + dir, c + dc]);
+const diag = b.at(r + dir).at(c + dc);
+if (diag && diag.charAt(0) !== color) {
+moves.push(Array.of(r + dir, c + dc));
+}
 }
 });
 }
-if (type === 'N') [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr,dc]) => add(r+dr, c+dc));
-if (type === 'K') [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].forEach(([dr,dc]) => add(r+dr, c+dc));
-if (type === 'R' || type === 'Q') [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc]) => { for(let i=1;i<8;i++) if(!add(r+dri, c+dci)) break; });
-if (type === 'B' || type === 'Q') [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([dr,dc]) => { for(let i=1;i<8;i++) if(!add(r+dri, c+dci)) break; });
+if (type === 'N') {
+Array.of(
+Array.of(-2,-1), Array.of(-2,1), Array.of(-1,-2), Array.of(-1,2),
+Array.of(1,-2), Array.of(1,2), Array.of(2,-1), Array.of(2,1)
+).forEach(function(d) { add(r + d.at(0), c + d.at(1)); });
+}
+if (type === 'K') {
+Array.of(
+Array.of(-1,-1), Array.of(-1,0), Array.of(-1,1), Array.of(0,-1),
+Array.of(0,1), Array.of(1,-1), Array.of(1,0), Array.of(1,1)
+).forEach(function(d) { add(r + d.at(0), c + d.at(1)); });
+}
+if (type === 'R' || type === 'Q') {
+Array.of(Array.of(1,0), Array.of(-1,0), Array.of(0,1), Array.of(0,-1)).forEach(function(d) {
+for (let i = 1; i < 8; i++) {
+if (!add(r + d.at(0) * i, c + d.at(1) * i)) break;
+}
+});
+}
+if (type === 'B' || type === 'Q') {
+Array.of(Array.of(1,1), Array.of(1,-1), Array.of(-1,1), Array.of(-1,-1)).forEach(function(d) {
+for (let i = 1; i < 8; i++) {
+if (!add(r + d.at(0) * i, c + d.at(1) * i)) break;
+}
+});
+}
 return moves;
 }
 function renderBoard() {
@@ -382,15 +411,15 @@ const row = playerColor === 'w' ? r : 7 - r;
 const col = playerColor === 'w' ? c : 7 - c;
 const sq = document.createElement('div');
 sq.className = 'sq ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
-if (selected && selected[0] === row && selected[1] === col) sq.classList.add('sel');
-if (legalTargets.some(([tr, tc]) => tr === row && tc === col)) sq.classList.add('hint');
-const piece = boardState[row][col];
+if (selected && selected.at(0) === row && selected.at(1) === col) sq.classList.add('sel');
+if (legalTargets.some(function(t) { return t.at(0) === row && t.at(1) === col; })) sq.classList.add('hint');
+const piece = boardState.at(row).at(col);
 if (piece) {
 sq.textContent = SYMBOLS[piece];
-sq.style.color = piece[0] === 'w' ? '#ffffff' : '#111827';
-sq.style.textShadow = piece[0] === 'w' ? '0 1px 3px rgba(0,0,0,0.85)' : 'none';
+sq.style.color = piece.charAt(0) === 'w' ? '#ffffff' : '#111827';
+sq.style.textShadow = piece.charAt(0) === 'w' ? '0 1px 3px rgba(0,0,0,0.85)' : 'none';
 }
-sq.onclick = () => clickSquare(row, col);
+sq.addEventListener('click', function() { clickSquare(row, col); });
 el.appendChild(sq);
 }
 }
@@ -405,36 +434,38 @@ function clickSquare(r, c) {
 if (gameOver || !roomReady) return;
 if (mode === 'bot' && turn !== 'w') return;
 if (mode === 'room' && conn && turn !== playerColor) return;
-if (selected && legalTargets.some(([tr, tc]) => tr === r && tc === c)) {
-const fr = selected[0], fc = selected[1];
+if (selected && legalTargets.some(function(t) { return t.at(0) === r && t.at(1) === c; })) {
+const fr = selected.at(0);
+const fc = selected.at(1);
 executeMove(fr, fc, r, c);
 selected = null;
-legalTargets = [];
+legalTargets = Array.of();
 renderBoard();
-if (mode === 'room' && conn) conn.send({ type: 'move', fr, fc, tr: r, tc: c });
+if (mode === 'room' && conn) conn.send({ type: 'move', fr: fr, fc: fc, tr: r, tc: c });
 if (mode === 'bot' && !gameOver) setTimeout(botMove, 400);
 return;
 }
-const p = boardState[r][c];
-if (p && p[0] === turn) {
-selected = [r, c];
+const p = boardState.at(r).at(c);
+if (p && p.charAt(0) === turn) {
+selected = Array.of(r, c);
 legalTargets = getPseudoMoves(r, c, boardState);
 } else {
 selected = null;
-legalTargets = [];
+legalTargets = Array.of();
 }
 renderBoard();
 }
 function executeMove(fr, fc, tr, tc) {
-const piece = boardState[fr][fc];
+const piece = boardState.at(fr).at(fc);
 if (!piece) return;
-const captured = boardState[tr][tc];
-boardState[tr][tc] = (piece[1] === 'P' && (tr === 0 || tr === 7)) ? piece[0] + 'Q' : piece;
-boardState[fr][fc] = null;
-const notation = ${piece[1] === 'P' ? '' : piece[1]}${'abcdefgh'[tc]}${8 - tr};
+const captured = boardState.at(tr).at(tc);
+boardState.at(tr)[tc] = (piece.charAt(1) === 'P' && (tr === 0 || tr === 7)) ? piece.charAt(0) + 'Q' : piece;
+boardState.at(fr)[fc] = null;
+const files = 'abcdefgh';
+const notation = (piece.charAt(1) === 'P' ? '' : piece.charAt(1)) + files.charAt(tc) + (8 - tr);
 moveHistory.push(notation);
-if (captured && captured[1] === 'K') {
-const whiteWon = piece[0] === 'w';
+if (captured && captured.charAt(1) === 'K') {
+const whiteWon = piece.charAt(0) === 'w';
 endGame(whiteWon ? 'King captured! White wins.' : 'King captured! Black wins.', (whiteWon && playerColor === 'w') || (!whiteWon && playerColor === 'b'));
 return;
 }
@@ -442,21 +473,25 @@ turn = turn === 'w' ? 'b' : 'w';
 }
 function botMove() {
 if (gameOver) return;
-let all = [];
+const all = Array.of();
 for (let r = 0; r < 8; r++) {
 for (let c = 0; c < 8; c++) {
-if (boardState[r][c] && boardState[r][c][0] === 'b') {
-getPseudoMoves(r, c, boardState).forEach(([tr, tc]) => {
-all.push({ fr: r, fc: c, tr, tc, cap: !!boardState[tr][tc] });
+const p = boardState.at(r).at(c);
+if (p && p.charAt(0) === 'b') {
+getPseudoMoves(r, c, boardState).forEach(function(t) {
+all.push({ fr: r, fc: c, tr: t.at(0), tc: t.at(1), cap: !!boardState.at(t.at(0)).at(t.at(1)) });
 });
 }
 }
 }
-if (!all.length) return endGame('Draw - no moves!', 'draw');
-const caps = all.filter(m => m.cap);
+if (!all.length) {
+endGame('Draw - no moves!', 'draw');
+return;
+}
+const caps = all.filter(function(m) { return m.cap; });
 const pick = (caps.length && Math.random() < botRating / 1600)
-? caps[Math.floor(Math.random() * caps.length)]
-: all[Math.floor(Math.random() * all.length)];
+? caps.at(Math.floor(Math.random() * caps.length))
+: all.at(Math.floor(Math.random() * all.length));
 executeMove(pick.fr, pick.fc, pick.tr, pick.tc);
 renderBoard();
 }
@@ -472,11 +507,43 @@ else { stats.d++; }
 const delta = Math.round(32 * (score - expected));
 playerElo = Math.max(100, playerElo + delta);
 eloHistory.push(playerElo);
-const sign = delta >= 0 ? +${delta} : ${delta};
-document.getElementById('game-status').textContent = ${msg} (${sign} Elo);
-addChat('System', ${msg} New rating: ${playerElo} Elo (${sign}));
+const sign = delta >= 0 ? '+' + delta : '' + delta;
+document.getElementById('game-status').textContent = msg + ' (' + sign + ' Elo)';
+addChat('System', msg + ' New rating: ' + playerElo + ' Elo (' + sign + ')');
 }
-function offerDraw() {
+function addChat(who, text) {
+const box = document.getElementById('chat-box');
+const line = document.createElement('div');
+line.innerHTML = '' + who + ': ' + text;
+box.appendChild(line);
+box.scrollTop = box.scrollHeight;
+}
+document.addEventListener('DOMContentLoaded', function() {
+document.querySelectorAll('.tc-btn').forEach(function(btn) {
+btn.addEventListener('click', function() {
+selectedTime = parseInt(btn.getAttribute('data-sec'), 10);
+document.querySelectorAll('.tc-btn').forEach(function(b) { b.classList.remove('active'); });
+btn.classList.add('active');
+});
+});
+document.getElementById('btn-start-bot').addEventListener('click', startBotGame);
+document.getElementById('btn-create-room').addEventListener('click', createRoom);
+document.getElementById('btn-join-room').addEventListener('click', joinRoom);
+document.getElementById('sim-join-btn').addEventListener('click', simulateOpponentJoin);
+document.getElementById('btn-copy-code').addEventListener('click', function() {
+if (roomCode && navigator.clipboard) {
+navigator.clipboard.writeText(roomCode);
+addChat('System', 'Room code copied: ' + roomCode);
+}
+});
+document.getElementById('btn-exit-menu').addEventListener('click', function() {
+clearInterval(clockTimer);
+if (peer) { peer.destroy(); peer = null; conn = null; }
+updateMenuUI();
+document.getElementById('game-screen').classList.add('hidden');
+document.getElementById('menu-screen').classList.remove('hidden');
+});
+document.getElementById('btn-offer-draw').addEventListener('click', function() {
 if (gameOver || !roomReady) return;
 addChat('You', 'Offered a draw.');
 if (mode === 'room' && conn) {
@@ -486,35 +553,29 @@ addChat('Bot', 'Draw declined—play a bit longer!');
 } else {
 endGame('Game drawn by agreement.', 'draw');
 }
-}
-function resignGame() {
+});
+document.getElementById('btn-resign').addEventListener('click', function() {
 if (gameOver) return;
 if (mode === 'room' && conn) conn.send({ type: 'resign' });
 endGame('You resigned.', false);
-}
-function sendQuickChat(t) {
+});
+document.querySelectorAll('.quick-chat').forEach(function(btn) {
+btn.addEventListener('click', function() {
+const t = btn.getAttribute('data-msg');
 addChat('You', t);
 if (mode === 'room' && conn) conn.send({ type: 'chat', text: t });
-}
+});
+});
 function sendChat() {
 const inp = document.getElementById('chat-input');
-if (!inp.value.trim()) return;
 const msg = inp.value.trim();
+if (!msg) return;
 inp.value = '';
 addChat('You', msg);
 if (mode === 'room' && conn) conn.send({ type: 'chat', text: msg });
 }
-function addChat(who, text) {
-const box = document.getElementById('chat-box');
-const line = document.createElement('div');
-line.innerHTML = <strong style="color:#34d399;">${who}:</strong> ${text};
-box.appendChild(line);
-box.scrollTop = box.scrollHeight;
-}
-function backToMenu() {
-clearInterval(clockTimer);
-if (peer) { peer.destroy(); peer = null; conn = null; }
-updateMenuUI();
-document.getElementById('game-screen').classList.add('hidden');
-document.getElementById('menu-screen').classList.remove('hidden');
-}
+document.getElementById('btn-send-chat').addEventListener('click', sendChat);
+document.getElementById('chat-input').addEventListener('keydown', function(e) {
+if (e.key === 'Enter') sendChat();
+});
+});
